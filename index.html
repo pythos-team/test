@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoiceClone Pro | Text-to-Speech Synthesis</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #4361ee;
+            --secondary: #3a0ca3;
+            --accent: #7209b7;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --success: #4cc9f0;
+            --warning: #f72585;
+            --gray: #6c757d;
+            --card-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: var(--dark);
+            line-height: 1.6;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 1.5rem;
+            background: white;
+            border-radius: 12px;
+            box-shadow: var(--card-shadow);
+        }
+
+        h1 {
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            font-size: 2.2rem;
+        }
+
+        .subtitle {
+            color: var(--gray);
+            font-size: 1.1rem;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--card-shadow);
+            transition: var(--transition);
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-title {
+            display: flex;
+            align-items: center;
+            margin-bottom: 1.2rem;
+            color: var(--secondary);
+            font-size: 1.3rem;
+        }
+
+        .card-title i {
+            margin-right: 10px;
+            font-size: 1.5rem;
+        }
+
+        .input-group {
+            margin-bottom: 1.2rem;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+
+        input[type="text"]:focus, input[type="file"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+        }
+
+        .file-input-container {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-container input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+            width: 100%;
+            height: 100%;
+        }
+
+        .file-input-button {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            background-color: var(--light);
+            border: 1px dashed var(--gray);
+            border-radius: 8px;
+            color: var(--gray);
+            cursor: pointer;
+        }
+
+        .file-input-button:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .file-name {
+            margin-top: 5px;
+            font-size: 0.9rem;
+            color: var(--gray);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 24px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            width: 100%;
+        }
+
+        .btn:hover {
+            background-color: var(--secondary);
+            transform: translateY(-2px);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn i {
+            margin-right: 8px;
+        }
+
+        .btn-generate {
+            background: linear-gradient(45deg, var(--primary), var(--accent));
+        }
+
+        .btn-generate:hover {
+            background: linear-gradient(45deg, var(--accent), var(--primary));
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn:disabled {
+            background-color: var(--gray);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .audio-container {
+            text-align: center;
+            padding: 1.5rem;
+        }
+
+        audio {
+            width: 100%;
+            margin-top: 10px;
+            border-radius: 30px;
+        }
+
+        .status-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1.5rem;
+            background-color: var(--light);
+            min-height: 60px;
+        }
+
+        .status-connected {
+            background-color: rgba(76, 201, 240, 0.2);
+            color: var(--success);
+        }
+
+        .status-generating {
+            background-color: rgba(247, 37, 133, 0.2);
+            color: var(--warning);
+        }
+
+        .status-error {
+            background-color: rgba(247, 37, 133, 0.2);
+            color: var(--warning);
+        }
+
+        .status-idle {
+            background-color: var(--light);
+            color: var(--gray);
+        }
+
+        .status-disconnected {
+            background-color: rgba(247, 37, 133, 0.2);
+            color: var(--warning);
+        }
+
+        .status-icon {
+            margin-right: 10px;
+            font-size: 1.2rem;
+        }
+
+        .connection-status {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            background-color: white;
+            box-shadow: var(--card-shadow);
+            z-index: 100;
+        }
+
+        .connection-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .connected {
+            background-color: var(--success);
+        }
+
+        .disconnected {
+            background-color: var(--warning);
+        }
+
+        .two-column {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            .two-column {
+                grid-template-columns: 1fr;
+            }
+            
+            h1 {
+                font-size: 1.8rem;
+            }
+            
+            .connection-status {
+                top: 10px;
+                right: 10px;
+            }
+        }
+
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="connection-status" id="connectionStatus">
+            <div class="connection-dot disconnected" id="connectionDot"></div>
+            <span id="connectionText">Disconnected</span>
+        </div>
+
+        <header>
+            <h1><i class="fas fa-microphone-alt"></i> VoiceClone Pro</h1>
+            <p class="subtitle">Transform text into natural sounding speech with AI voice cloning</p>
+        </header>
+
+        <div class="two-column">
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-pencil-alt"></i> Text Input
+                </div>
+                <div class="input-group">
+                    <label for="textInput">Text to Synthesize</label>
+                    <input type="text" id="textInput" placeholder="Enter the text you want to convert to speech">
+                </div>
+
+                <div class="input-group">
+                    <label for="audioInput">Reference Voice Sample</label>
+                    <div class="file-input-container">
+                        <div class="file-input-button">
+                            <span>Choose audio file</span>
+                            <i class="fas fa-upload"></i>
+                        </div>
+                        <input type="file" id="audioInput" accept="audio/*">
+                    </div>
+                    <div id="fileName" class="file-name">No file selected</div>
+                </div>
+
+                <button id="generateBtn" class="btn btn-generate">
+                    <i class="fas fa-magic"></i> Generate Voice
+                </button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-music"></i> Output
+                </div>
+                <div class="audio-container">
+                    <p>Your generated audio will appear here</p>
+                    <audio id="outputAudio" controls></audio>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-container status-idle" id="status">
+            <i class="fas fa-info-circle status-icon"></i>
+            <span id="statusText">Ready to connect to backend</span>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const SOCKET_URL = 'https://huggingface.co/Devity4756/voiceai-server';  // Replace with your backend URL
+        const RECONNECTION_ATTEMPTS = 5;
+        const RECONNECTION_DELAY = 3000; // 3 seconds
+
+        // DOM Elements
+        const textInput = document.getElementById('textInput');
+        const audioInput = document.getElementById('audioInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const outputAudio = document.getElementById('outputAudio');
+        const status = document.getElementById('status');
+        const statusText = document.getElementById('statusText');
+        const fileName = document.getElementById('fileName');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const connectionDot = document.getElementById('connectionDot');
+        const connectionText = document.getElementById('connectionText');
+
+        // State management
+        let socket = null;
+        let isGenerating = false;
+        let reconnectAttempts = 0;
+        let reconnectTimeout = null;
+
+        // Initialize the application
+        init();
+
+        function init() {
+            setupEventListeners();
+            connectToServer();
+        }
+
+        function setupEventListeners() {
+            // Update file name when a file is selected
+            audioInput.addEventListener('change', function() {
+                if (this.files.length > 0) {
+                    fileName.textContent = this.files[0].name;
+                } else {
+                    fileName.textContent = 'No file selected';
+                }
+            });
+
+            // Generate button click handler
+            generateBtn.addEventListener('click', handleGenerateClick);
+        }
+
+        function connectToServer() {
+            // Clear any existing reconnection timeout
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+                reconnectTimeout = null;
+            }
+
+            updateConnectionStatus('connecting', 'Connecting...');
+            
+            try {
+                // Close existing socket if any
+                if (socket) {
+                    socket.close();
+                }
+
+                // Create new socket connection
+                socket = io(SOCKET_URL, {
+                    reconnection: false, // We'll handle reconnection manually
+                    timeout: 60000, // Increase timeout to 60 seconds
+                });
+
+                // Socket event handlers
+                socket.on('connect', () => {
+                    reconnectAttempts = 0;
+                    updateConnectionStatus('connected', 'Connected');
+                    updateStatus('Connected to backend', 'connected');
+                });
+
+                socket.on('disconnect', (reason) => {
+                    updateConnectionStatus('disconnected', 'Disconnected');
+                    updateStatus(`Disconnected from server: ${reason}`, 'error');
+                    handleDisconnection();
+                });
+
+                socket.on('connect_error', (error) => {
+                    updateConnectionStatus('error', 'Connection Error');
+                    updateStatus(`Connection error: ${error.message}`, 'error');
+                    handleDisconnection();
+                });
+
+                socket.on('status', (data) => {
+                    updateStatus(data.message, 'connected');
+                });
+
+                socket.on('voice_generated', (data) => {
+                    outputAudio.src = data.audio;
+                    updateStatus('Voice generated successfully!', 'connected');
+                    resetGenerateButton();
+                });
+
+                socket.on('error', (data) => {
+                    updateStatus(`Error: ${data.message}`, 'error');
+                    resetGenerateButton();
+                });
+                
+            } catch (error) {
+                console.error('Failed to connect to server:', error);
+                updateConnectionStatus('error', 'Connection Failed');
+                updateStatus('Failed to connect to server', 'error');
+                handleDisconnection();
+            }
+        }
+
+        function handleDisconnection() {
+            resetGenerateButton();
+            
+            // Attempt reconnection if we haven't exceeded the max attempts
+            if (reconnectAttempts < RECONNECTION_ATTEMPTS) {
+                reconnectAttempts++;
+                updateStatus(`Attempting to reconnect (${reconnectAttempts}/${RECONNECTION_ATTEMPTS})...`, 'generating');
+                
+                reconnectTimeout = setTimeout(() => {
+                    connectToServer();
+                }, RECONNECTION_DELAY);
+            } else {
+                updateStatus('Failed to reconnect after multiple attempts. Please refresh the page.', 'error');
+            }
+        }
+
+        function handleGenerateClick() {
+            if (isGenerating) return;
+            
+            const text = textInput.value.trim();
+            const audioFile = audioInput.files[0];
+            
+            if (!text) {
+                updateStatus('Please enter text to synthesize', 'error');
+                textInput.focus();
+                return;
+            }
+
+            if (!audioFile) {
+                updateStatus('Please select an audio file', 'error');
+                return;
+            }
+
+            // Check if we're connected to the server
+            if (!socket || !socket.connected) {
+                updateStatus('Not connected to server. Attempting to reconnect...', 'error');
+                connectToServer();
+                
+                // Try again after a short delay if reconnection was successful
+                setTimeout(() => {
+                    if (socket && socket.connected) {
+                        handleGenerateClick();
+                    } else {
+                        updateStatus('Still not connected. Please try again.', 'error');
+                    }
+                }, 1000);
+                
+                return;
+            }
+
+            // Set generating state
+            isGenerating = true;
+            generateBtn.disabled = true;
+            generateBtn.innerHTML = '<div class="loader"></div> Processing...';
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const audioBase64 = e.target.result;
+                socket.emit('generate_voice', { text, audio: audioBase64 });
+                updateStatus('Generating voice...', 'generating');
+            };
+            
+            reader.onerror = () => {
+                updateStatus('Error reading audio file', 'error');
+                resetGenerateButton();
+            };
+            
+            reader.readAsDataURL(audioFile);
+        }
+
+        function resetGenerateButton() {
+            isGenerating = false;
+            generateBtn.disabled = false;
+            generateBtn.innerHTML = '<i class="fas fa-magic"></i> Generate Voice';
+        }
+
+        function updateStatus(message, type) {
+            statusText.textContent = message;
+            
+            // Remove all status classes
+            status.classList.remove('status-connected', 'status-generating', 'status-error', 'status-idle', 'status-disconnected');
+            
+            // Add the appropriate class based on type
+            switch(type) {
+                case 'connected':
+                    status.classList.add('status-connected');
+                    status.innerHTML = '<i class="fas fa-check-circle status-icon"></i> ' + message;
+                    break;
+                case 'generating':
+                    status.classList.add('status-generating');
+                    status.innerHTML = '<i class="fas fa-cog fa-spin status-icon"></i> ' + message;
+                    break;
+                case 'error':
+                    status.classList.add('status-error');
+                    status.innerHTML = '<i class="fas fa-exclamation-circle status-icon"></i> ' + message;
+                    break;
+                case 'disconnected':
+                    status.classList.add('status-disconnected');
+                    status.innerHTML = '<i class="fas fa-plug status-icon"></i> ' + message;
+                    break;
+                default:
+                    status.classList.add('status-idle');
+                    status.innerHTML = '<i class="fas fa-info-circle status-icon"></i> ' + message;
+            }
+        }
+
+        function updateConnectionStatus(state, message) {
+            connectionText.textContent = message;
+            
+            // Remove all connection classes
+            connectionDot.classList.remove('connected', 'disconnected');
+            connectionStatus.classList.remove('status-connected', 'status-error');
+            
+            // Add the appropriate class based on state
+            switch(state) {
+                case 'connected':
+                    connectionDot.classList.add('connected');
+                    connectionStatus.classList.add('status-connected');
+                    break;
+                case 'connecting':
+                    connectionDot.classList.add('disconnected');
+                    // Keep previous status class
+                    break;
+                case 'disconnected':
+                case 'error':
+                    connectionDot.classList.add('disconnected');
+                    connectionStatus.classList.add('status-error');
+                    break;
+            }
+        }
+    </script>
+</body>
+  </html>
